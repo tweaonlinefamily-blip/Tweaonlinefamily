@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+  :root { color-scheme: light dark; --bg:#f5f6f8; --surface:#fff; --text:#1d2330; --muted:#6b7280; --border:#e3e6ec; --accent:#2563eb; --danger:#dc2626; --ok:#16a34a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1218; --surface:#181d27; --text:#e6e9f0; --muted:#9aa3b2; --border:#2a3140; --accent:#60a5fa; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; background:var(--surface); border-bottom:1px solid var(--border); }
+  h1 { font-size:18px; margin:0; }
+  main { padding:20px; max-width:1200px; margin:0 auto; }
+  .hidden { display:none !important; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:16px; }
+  .login { max-width:360px; margin:80px auto; display:grid; gap:12px; }
+  input, select, textarea { width:100%; padding:10px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font:inherit; }
+  button { padding:8px 14px; border:0; border-radius:8px; background:var(--accent); color:#fff; font:inherit; cursor:pointer; }
+  button.secondary { background:transparent; color:var(--text); border:1px solid var(--border); }
+  button.danger { background:var(--danger); }
+  button:disabled { opacity:.5; cursor:default; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:20px; }
+  .stat .num { font-size:26px; font-weight:700; }
+  .stat .label { color:var(--muted); font-size:13px; }
+  .table-wrap { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.03em; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:var(--border); }
+  .msg { color:var(--danger); font-size:14px; min-height:18px; }
+  .row-actions { display:flex; gap:6px; flex-wrap:wrap; }
+</style>
+</head>
+<body>
+
+<div id="login-view" class="login card">
+  <h1>Admin sign in</h1>
+  <input id="email" type="email" placeholder="Email" autocomplete="username">
+  <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+  <button id="login-btn">Sign in</button>
+  <div id="login-msg" class="msg"></div>
+</div>
+
+<div id="app-view" class="hidden">
+  <header>
+    <h1>Admin Dashboard</h1>
+    <div>
+      <span id="who" style="color:var(--muted);font-size:14px;margin-right:12px;"></span>
+      <button id="logout-btn" class="secondary">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <div class="stats" id="stats"></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="card">
+      <div id="section-title" style="font-weight:600;margin-bottom:12px;"></div>
+      <div class="msg" id="data-msg"></div>
+      <div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    </div>
+  </main>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://mmzmrlexqcrfdjvbllnb.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'REPLACE_WITH_PUBLISHABLE_KEY';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate = (v) => v ? new Date(v).toLocaleString() : '';
+const fmtMoney = (v) => v == null ? '' : Number(v).toLocaleString(undefined, {style:'currency', currency:'USD'});
+
+// Each section defines its query, columns, and optional row actions.
+// Access control is enforced by Supabase RLS, not by this page.
+const SECTIONS = {
+  applications: {
+    label: 'Membership applications',
+    table: 'membership_applications',
+    select: 'id,full_name,email,phone,status,ministry_interest,created_at',
+    order: 'created_at',
+    columns: [
+      ['Name', r => esc(r.full_name)],
+      ['Email', r => esc(r.email)],
+      ['Phone', r => esc(r.phone)],
+      ['Status', r => `<span class="badge">${esc(r.status)}</span>`],
+      ['Submitted', r => fmtDate(r.created_at)],
+    ],
+    actions: [
+      ['Approve', 'approved'],
+      ['Reject', 'rejected'],
+    ],
+    statusColumn: true,
+  },
+  contact_messages: {
+    label: 'Contact messages',
+    table: 'contact_messages',
+    select: 'id,name,email,subject,message,status,created_at',
+    order: 'created_at',
+    columns: [
+      ['Name', r => esc(r.name)],
+      ['Email', r => esc(r.email)],
+      ['Subject', r => esc(r.subject)],
+      ['Message', r => esc(r.message)],
+      ['Status', r => `<span class="badge">${esc(r.status)}</span>`],
+      ['Received', r => fmtDate(r.created_at)],
+    ],
+  },
+  store_orders: {
+    label: 'Store orders',
+    table: 'store_orders',
+    select: 'id,customer_name,customer_phone,delivery_address,total_amount,status,payment_status,created_at',
+    order: 'created_at',
+    columns: [
+      ['Customer', r => esc(r.customer_name)],
+      ['Phone', r => esc(r.customer_phone)],
+      ['Address', r => esc(r.delivery_address)],
+      ['Total', r => fmtMoney(r.total_amount)],
+      ['Order status', r => `<span class="badge">${esc(r.status)}</span>`],
+      ['Payment', r => esc(r.payment_status)],
+      ['Placed', r => fmtDate(r.created_at)],
+    ],
+  },
+  donations: {
+    label: 'Donations',
+    table: 'donations',
+    select: 'id,donor_name,amount,currency,giving_type,payment_status,created_at',
+    order: 'created_at',
+    columns: [
+      ['Donor', r => esc(r.donor_name)],
+      ['Amount', r => esc(r.amount) + ' ' + esc(r.currency)],
+      ['Type', r => esc(r.giving_type)],
+      ['Payment', r => esc(r.payment_status)],
+      ['Date', r => fmtDate(r.created_at)],
+    ],
+  },
+  prayer_requests: {
+    label: 'Prayer requests',
+    table: 'prayer_requests',
+    select: 'id,requester_name,request_text,is_confidential,status,created_at',
+    order: 'created_at',
+    columns: [
+      ['Requester', r => esc(r.requester_name)],
+      ['Request', r => esc(r.request_text)],
+      ['Confidential', r => r.is_confidential ? 'Yes' : 'No'],
+      ['Status', r => `<span class="badge">${esc(r.status)}</span>`],
+      ['Submitted', r => fmtDate(r.created_at)],
+    ],
+  },
+  products: {
+    label: 'Products',
+    table: 'products',
+    select: 'id,name,category,price,stock_quantity,is_published,updated_at',
+    order: 'name',
+    ascending: true,
+    columns: [
+      ['Name', r => esc(r.name)],
+      ['Category', r => esc(r.category)],
+      ['Price', r => fmtMoney(r.price)],
+      ['Stock', r => esc(r.stock_quantity)],
+      ['Published', r => r.is_published ? 'Yes' : 'No'],
+    ],
+  },
+};
+
+let currentKey = 'applications';
+let currentRows = [];
+
+function renderTabs() {
+  $('tabs').innerHTML = Object.entries(SECTIONS).map(([key, s]) =>
+    `<button class="${key === currentKey ? '' : 'secondary'}" data-key="${key}">${esc(s.label)}</button>`
+  ).join('');
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { currentKey = b.dataset.key; loadSection(); });
+}
+
+async function loadStats() {
+  const keys = Object.keys(SECTIONS);
+  const counts = await Promise.all(keys.map(async k => {
+    const { count, error } = await sb.from(SECTIONS[k].table).select('*', { count: 'exact', head: true });
+    return [k, error ? '—' : count];
+  }));
+  $('stats').innerHTML = counts.map(([k, c]) =>
+    `<div class="card stat"><div class="num">${esc(c)}</div><div class="label">${esc(SECTIONS[k].label)}</div></div>`
+  ).join('');
+}
+
+async function loadSection() {
+  renderTabs();
+  const s = SECTIONS[currentKey];
+  $('section-title').textContent = s.label;
+  $('data-msg').textContent = '';
+  $('tbody').innerHTML = '<tr><td>Loading…</td></tr>';
+  $('thead').innerHTML = '<tr>' + s.columns.map(c => `<th>${esc(c[0])}</th>`).join('') + (s.actions ? '<th>Actions</th>' : '') + '</tr>';
+
+  const { data, error } = await sb.from(s.table)
+    .select(s.select)
+    .order(s.order, { ascending: !!s.ascending ? true : false })
+    .limit(200);
+
+  if (error) {
+    currentRows = [];
+    $('tbody').innerHTML = '';
+    $('data-msg').textContent = 'Could not load: ' + error.message;
+    return;
+  }
+  currentRows = data || [];
+  renderRows();
+}
+
+function renderRows() {
+  const s = SECTIONS[currentKey];
+  if (!currentRows.length) {
+    $('tbody').innerHTML = `<tr><td colspan="${s.columns.length + (s.actions ? 1 : 0)}">No records.</td></tr>`;
+    return;
+  }
+  $('tbody').innerHTML = currentRows.map(r => {
+    const cells = s.columns.map(c => `<td>${c[1](r)}</td>`).join('');
+    const actions = s.actions
+      ? `<td><div class="row-actions">${s.actions.map(([label, value]) =>
+          `<button class="${value === 'rejected' ? 'danger' : ''}" data-id="${esc(r.id)}" data-status="${esc(value)}">${esc(label)}</button>`
+        ).join('')}</div></td>`
+      : '';
+    return `<tr>${cells}${actions}</tr>`;
+  }).join('');
+
+  if (s.actions) {
+    $('tbody').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => updateStatus(b.dataset.id, b.dataset.status, b));
+  }
+}
+
+async function updateStatus(id, status, btn) {
+  const s = SECTIONS[currentKey];
+  btn.disabled = true;
+  const { data, error } = await sb.from(s.table)
+    .update({ status })
+    .eq('id', id)
+    .select('id,status');
+  btn.disabled = false;
+  if (error) { $('data-msg').textContent = 'Update failed: ' + error.message; return; }
+  if (!data || !data.length) { $('data-msg').textContent = 'Update was blocked or the record was not found.'; return; }
+  const row = currentRows.find(r => r.id === id);
+  if (row) row.status = status;
+  renderRows();
+  $('data-msg').textContent = 'Status updated.';
+}
+
+async function enter(session) {
+  $('login-view').classList.add('hidden');
+  $('app-view').classList.remove('hidden');
+  $('who').textContent = session.user.email;
+  await loadStats();
+  await loadSection();
+}
+
+function leave() {
+  $('app-view').classList.add('hidden');
+  $('login-view').classList.remove('hidden');
+  $('login-msg').textContent = '';
+}
+
+$('login-btn').onclick = async () => {
+  $('login-msg').textContent = '';
+  const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  if (error) { $('login-msg').textContent = error.message; return; }
+  $('password').value = '';
+  enter(data.session);
+};
+
+$('password').addEventListener('keydown', e => { if (e.key === 'Enter') $('login-btn').click(); });
+
+$('logout-btn').onclick = async () => {
+  await sb.auth.signOut();
+  leave();
+};
+
+(async () => {
+  const { data } = await sb.auth.getSession();
+  if (data.session) enter(data.session); else leave();
+})();
+</script>
+</body>
+</html>
