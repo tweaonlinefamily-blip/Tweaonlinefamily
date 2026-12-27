@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Member login | TWEA International</title>
+<meta name="description" content="True Worshippers Evangelical Assembly International">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <a href="index.html" class="brand"><span class="brand-mark" aria-hidden="true">T</span>TWEA International</a>
+    <nav aria-label="Main">
+      <a href="services.html">Services</a>
+      <a href="devotionals.html">Devotionals</a>
+      <a href="sunday-school.html">Sunday School</a>
+      <a href="store.html">Store</a>
+      <a href="giving.html">Giving</a>
+      <a href="join.html">Join</a>
+      <a href="login.html" aria-current="page">Member login</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="page"><div class="wrap">
+  <h1>Member login</h1>
+  <form class="stack" id="login-form">
+    <label>Email<input name="email" type="email" required autocomplete="email"></label>
+    <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+  <div id="login-msg"></div>
+</div></section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    © 2026 True Worshippers Evangelical Assembly International<br>
+    Apostle Daniel Adebowale &amp; Rev Mrs Deborah Adebowale
+  </div>
+</footer>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<script>const sb = supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);</script>
+<script>
+document.getElementById('login-form').addEventListener('submit', async function (e) {
+  e.preventDefault();
+  var f = new FormData(this);
+  var msg = document.getElementById('login-msg');
+  var res = await sb.auth.signInWithPassword({ email: f.get('email'), password: f.get('password') });
+  if (res.error) { msg.innerHTML = '<p class="notice error"></p>'; msg.firstChild.textContent = res.error.message; return; }
+  msg.innerHTML = '<p class="notice"></p>';
+  msg.firstChild.textContent = 'Signed in. Welcome back.';
+});
+</script>
+</body>
+</html>

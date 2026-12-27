@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Give | TWEA International</title>
+<meta name="description" content="True Worshippers Evangelical Assembly International">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="site">
+  <div class="wrap">
+    <a href="index.html" class="brand"><span class="brand-mark" aria-hidden="true">T</span>TWEA International</a>
+    <nav aria-label="Main">
+      <a href="services.html">Services</a>
+      <a href="devotionals.html">Devotionals</a>
+      <a href="sunday-school.html">Sunday School</a>
+      <a href="store.html">Store</a>
+      <a href="giving.html" aria-current="page">Giving</a>
+      <a href="join.html">Join</a>
+      <a href="login.html">Member login</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="page"><div class="wrap">
+  <h1>Give</h1>
+  <p class="lede">Your giving helps support the work of the ministry and the needs of the church. Thank you for your generosity and for sowing into the Kingdom.</p>
+  <div class="row"><a href="https://flutterwave.com/donate/l6hwq0gpjibb" class="btn" target="_blank" rel="noopener">Give on the church’s Flutterwave page</a></div>
+  <h2 style="margin-top:2.5rem">Or give here</h2>
+  <form class="stack" id="give-form">
+    <label>Full name<input name="name" required></label>
+    <label>Email<input name="email" type="email" required></label>
+    <label>Amount (NGN)<input name="amount" type="number" min="100" step="1" required></label>
+    <label>Purpose
+      <select name="purpose">
+        <option>General giving</option><option>Tithe</option><option>Offering</option><option>Church project</option>
+      </select>
+    </label>
+    <button class="btn" type="submit">Continue to secure payment</button>
+  </form>
+  <div id="give-msg"></div>
+  <h2 style="margin-top:2.5rem">Member giving &amp; history</h2>
+  <p>Giving history and receipts are available after you sign in.</p>
+  <a href="login.html" class="btn secondary">Member login / register</a>
+</div></section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    © 2026 True Worshippers Evangelical Assembly International<br>
+    Apostle Daniel Adebowale &amp; Rev Mrs Deborah Adebowale
+  </div>
+</footer>
+<script src="config.js"></script>
+<script src="https://checkout.flutterwave.com/v3.js"></script>
+<script>
+document.getElementById('give-form').addEventListener('submit', function (e) {
+  e.preventDefault();
+  var f = new FormData(this);
+  var amount = Number(f.get('amount'));
+  var msg = document.getElementById('give-msg');
+  if (!(amount >= 100)) { msg.innerHTML = '<p class="notice error">Enter an amount of at least 100 Naira.</p>'; return; }
+  FlutterwaveCheckout({
+    public_key: CONFIG.FLW_PUBLIC_KEY,
+    tx_ref: 'twea-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+    amount: amount, currency: 'NGN', payment_options: 'card,banktransfer,ussd',
+    customer: { email: f.get('email'), name: f.get('name') },
+    customizations: { title: 'TWEA International', description: f.get('purpose') },
+    callback: function (resp) {
+      msg.innerHTML = resp.status === 'successful'
+        ? '<p class="notice">Thank you for your gift. A receipt will come from Flutterwave by email.</p>'
+        : '<p class="notice error">Your payment was not completed. You can try again.</p>';
+    },
+    onclose: function () {}
+  });
+});
+</script>
+</body>
+</html>
